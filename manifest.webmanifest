@@ -1,0 +1,15 @@
+{
+  "name": "Studio HP · Video Stickman",
+  "short_name": "Studio HP",
+  "description": "Buat video animasi stickman 2D/3D dari HP lewat GitHub Actions",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#16131c",
+  "theme_color": "#16131c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
