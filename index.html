@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
@@ -202,7 +202,7 @@ async function pVideo() {
 // ---------- Atur ----------
 function pAtur() {
   const [own, rep] = S.repo.split('/');
-  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat & lihat video', target_name: own, expires_in: '366', actions: 'write', contents: 'read' });
+  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat & lihat video', target_name: own, expires_in: '365', actions: 'write', contents: 'read' });
   main.innerHTML = `<h1>Atur ⚙️</h1><p class="sub">Disimpan hanya di HP ini.</p>
   <div class="card"><h2>Sambungkan ke repo</h2>
     <label>Repo (pemilik/nama)</label><input id="repo" value="${esc(S.repo)}" autocapitalize="off" autocorrect="off">
