@@ -319,11 +319,14 @@ async function pVideo() {
     S.rel = (await gh(R('/releases?per_page=30'))).filter(r => /^video-/.test(r.tag_name));
     if (!S.rel.length) { $('#vl').innerHTML = '<div class="card">Belum ada video jadi.</div>'; return; }
     S.pilihV = {};
-    $('#vl').innerHTML = S.rel.map((r, i) => { const mp4s = r.assets.filter(a => a.name.endsWith('.mp4')), m0 = mp4s[0];
-      return `<div class="card" id="v${i}"><div class="vid"><div class="thumb" id="th${i}">🎬</div><div><b>${esc((r.name || r.tag_name).replace(/^🎬\s*/, ''))}</b>
+    const auto = await statusBersih(), pinned = r => /^📌/.test(r.name || '');
+    const sisaHari = r => Math.max(0, Math.ceil(7 - (Date.now() - new Date(r.created_at)) / 864e5));
+    $('#vl').innerHTML = (auto ? '<div class="small" style="margin-bottom:10px">🧹 Hapus otomatis aktif: video lebih dari 7 hari dihapus tiap Senin pagi. Ketuk 📌 untuk menyimpan video selamanya.</div>' : '') + S.rel.map((r, i) => { const mp4s = r.assets.filter(a => a.name.endsWith('.mp4')), m0 = mp4s[0];
+      return `<div class="card" id="v${i}"><div class="vid"><div class="thumb" id="th${i}">🎬</div><div><b>${esc(namaRel(r))}</b>
         <div class="small">${ago(r.created_at)}${m0 ? ' · ' + mb(m0.size) : ''}</div>
+        <div class="small">${pinned(r) ? '📌 disimpan selamanya' : auto ? `🧹 terhapus otomatis ${sisaHari(r) ? '±' + sisaHari(r) + ' hari lagi' : 'Senin ini'}` : ''}</div>
         ${mp4s.length > 1 ? `<div class="chips">${mp4s.map((a, k) => `<span class="chip ${k ? '' : 'on'}" data-var="${i}:${a.id}">${VARIAN(a.name)[0]}</span>`).join('')}</div>` : ''}
-        <div class="row" style="margin-top:10px"><button class="btn sm pri" data-play="${i}">▶ Putar</button><button class="btn sm" data-dl="${i}">⬇️ Simpan</button><button class="btn sm" data-share="${i}">📤 Bagikan</button><button class="btn sm" data-teks="${i}">📣 Teks unggah</button><button class="btn sm" data-th="${i}">🖼️ Thumbnail</button><button class="btn sm bad" data-del="${i}">🗑️</button></div></div></div><div id="box${i}"></div></div>`; }).join('');
+        <div class="row" style="margin-top:10px"><button class="btn sm pri" data-play="${i}">▶ Putar</button><button class="btn sm" data-dl="${i}">⬇️ Simpan</button><button class="btn sm" data-share="${i}">📤 Bagikan</button><button class="btn sm" data-teks="${i}">📣 Teks unggah</button><button class="btn sm" data-th="${i}">🖼️ Thumbnail</button><button class="btn sm" data-pin="${i}">${pinned(r) ? '📍 Lepas pin' : '📌 Simpan'}</button><button class="btn sm bad" data-del="${i}">🗑️</button></div></div></div><div id="box${i}"></div></div>`; }).join('');
     S.rel.forEach(async (r, i) => { const t = r.assets.find(a => a.name === 'thumbnail.jpg'); if (!t) return; try { const x = await aset(t, 't'); const el = $('#th' + i); el.style.backgroundImage = `url(${x.url})`; el.textContent = ''; } catch (e) { } });
     const mp4Of = i => { const as = S.rel[i].assets.filter(a => a.name.endsWith('.mp4')); return as.find(a => a.id === S.pilihV[i]) || as[0]; };
     const sibuk = async (b, f) => { const lama = b.innerHTML; b.innerHTML = '<i class="spin"></i>'; b.disabled = true; try { return await f(); } finally { b.innerHTML = lama; b.disabled = false; } };
@@ -352,11 +355,17 @@ async function pVideo() {
       if (!ts.length) return toast('Thumbnail tidak ada'); try { const xs = await sibuk(b, () => Promise.all(ts.map(t => aset(t, 't'))));
         $('#box' + i).innerHTML = `<div class="small" style="margin-top:8px">Tekan lama gambar untuk menyimpan.</div>` + xs.map((x, k) => `<a href="${x.url}" download="${esc(ts[k].name)}"><img src="${x.url}" style="width:${/youtube/.test(ts[k].name) ? '100%' : '48%'};border-radius:10px;margin-top:8px"></a>`).join(''); } catch (e) { gagal(i, e); } });
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const i = +b.dataset.del, r = S.rel[i];
-      if (!confirm(`Hapus video "${(r.name || '').replace(/^🎬\s*/, '')}" dari GitHub? Tidak bisa dibatalkan. (Simpan dulu kalau masih perlu.)`)) return;
+      if (!confirm(`Hapus video "${namaRel(r)}" dari GitHub? Tidak bisa dibatalkan. (Simpan dulu kalau masih perlu.)`)) return;
       try { await sibuk(b, async () => { await gh(R('/releases/' + r.id), { method: 'DELETE' }); await gh(R('/git/refs/tags/' + encodeURIComponent(r.tag_name)), { method: 'DELETE' }).catch(() => { }); }); toast('Video dihapus'); pVideo(); }
       catch (e) { toast(/izin/.test(e.message) ? 'Token belum boleh menghapus: ubah Contents menjadi Read and write (tab ⚙️ Atur).' : e.message, 7000); } });
+    document.querySelectorAll('[data-pin]').forEach(b => b.onclick = async () => { const r = S.rel[+b.dataset.pin], pin = !/^📌/.test(r.name || '');
+      try { await sibuk(b, () => gh(R('/releases/' + r.id), { method: 'PATCH', body: JSON.stringify({ name: (pin ? '📌 ' : '🎬 ') + namaRel(r) }) })); toast(pin ? '📌 Video ini tidak akan dihapus otomatis' : 'Pin dilepas'); pVideo(); }
+      catch (e) { toast(/izin/.test(e.message) ? 'Token belum boleh mengubah: ubah Contents menjadi Read and write (tab ⚙️ Atur).' : e.message, 7000); } });
   } catch (e) { $('#vl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
+const namaRel = r => (r.name || r.tag_name).replace(/^(🎬|📌)\s*/u, '');
+const WF_B = 'bersihkan.yml';
+async function statusBersih() { try { const w = await gh(R('/actions/workflows/' + WF_B)); S.wfB = w; return w.state === 'active'; } catch (e) { return false; } }
 
 // ---------- Atur ----------
 function pAtur() {
@@ -375,6 +384,7 @@ function pAtur() {
     <div class="small">Token ini hanya bisa memakai repo itu saja. Kalau HP hilang, hapus token di github.com → Settings → Developer settings → Personal access tokens.</div></div>
   <div class="card"><h2>Izin unggah suara & hapus video</h2><div class="small" style="font-size:13.5px">Token lama (Contents = Read-only) tetap bisa membuat & memutar video. Untuk <b>🎙️ Suaraku</b> dan <b>🗑️ hapus video</b>, ubah izinnya sekali:
     <ol class="guide"><li>Buka <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">daftar token GitHub</a>, ketuk token <b>Studio HP</b>.</li><li>Ketuk <b>Edit</b>, lalu di <b>Repository permissions → Contents</b> pilih <b>Read and write</b>.</li><li>Gulir ke bawah, ketuk <b>Update</b>. Token di HP tidak perlu diganti.</li></ol></div></div>
+  <div class="card"><h2>🧹 Hapus otomatis</h2><div id="bersih" class="small"><i class="spin"></i> Memuat…</div></div>
   <div class="card"><h2>Kabar saat video jadi</h2><label class="tog"><input type="checkbox" id="notif" ${localStorage.sh_notif === '1' ? 'checked' : ''}> 🔔 Notifikasi + getar saat video jadi</label><div class="small">Berlaku selama Studio HP terbuka (boleh di latar belakang). Kalau aplikasi ditutup, cek tab 📼 Video nanti.</div></div>
   <div class="card"><h2>Pasang seperti aplikasi</h2><div class="small" style="font-size:13.5px">Chrome Android: menu ⋮ → <b>Tambahkan ke layar utama</b> / <b>Instal aplikasi</b>. iPhone (Safari): tombol Bagikan → <b>Tambah ke Layar Utama</b>.</div></div>`;
   $('#simpan').onclick = async () => {
@@ -387,11 +397,26 @@ function pAtur() {
     catch (e) { $('#cek').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
   pAturTombol();
+  gambarBersih();
   $('#notif').onchange = async e => {
     if (!e.target.checked) { localStorage.sh_notif = '0'; return; }
     if ('Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted') toast('Izin notifikasi ditolak; tetap ada getar & pesan di layar.', 5000); }
     localStorage.sh_notif = '1'; toast('Notifikasi aktif');
   };
+}
+async function gambarBersih() {
+  const el = $('#bersih'); if (!el) return;
+  if (!S.token) { el.textContent = 'Sambungkan token dulu.'; return; }
+  const aktif = await statusBersih();
+  if (!S.wfB) { el.innerHTML = 'Fitur ini belum ada di repo. Jalankan <b>KIRIM-KE-GITHUB.bat</b> di laptop.'; return; }
+  el.innerHTML = `<div style="font-size:13.5px">Video (Releases) yang lebih dari <b>7 hari</b> dihapus otomatis <b>tiap Senin ±03.00 WIB</b>. Video yang di-<b>📌 Simpan</b> di tab 📼 Video tidak pernah dihapus. Rekaman suara sisa juga dibersihkan.</div>
+    <label class="tog"><input type="checkbox" id="bAuto" ${aktif ? 'checked' : ''}> Hapus otomatis mingguan ${aktif ? '<span style="color:var(--ok)">· aktif</span>' : '<span>· mati</span>'}</label>
+    <label>Bersihkan sekarang: hapus video yang lebih dari</label>
+    <div class="row"><select id="bHari" style="flex:1">${[['1', '1 hari'], ['3', '3 hari'], ['7', '7 hari'], ['14', '14 hari'], ['30', '30 hari']].map(([v, t]) => `<option value="${v}" ${v === '7' ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn bad" id="bNow">🧹 Bersihkan</button></div>
+    <div class="small" style="margin-top:6px">Video 📌 tetap aman. Video yang terhapus tidak bisa dikembalikan, simpan dulu ke HP kalau masih perlu.</div>`;
+  $('#bAuto').onchange = async e => { try { await gh(R(`/actions/workflows/${WF_B}/${e.target.checked ? 'enable' : 'disable'}`), { method: 'PUT' }); toast(e.target.checked ? 'Hapus otomatis dinyalakan' : 'Hapus otomatis dimatikan'); } catch (x) { e.target.checked = !e.target.checked; toast(x.message, 6000); } gambarBersih(); };
+  $('#bNow').onclick = async () => { const h = $('#bHari').value; if (!confirm(`Hapus semua video (kecuali 📌) yang lebih dari ${h} hari sekarang? Tidak bisa dibatalkan.`)) return;
+    try { await gh(R(`/actions/workflows/${WF_B}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { hari: h, coba: false } }) }); toast('Bersih-bersih dimulai (±1 menit). Hasilnya terlihat di tab 📼 Video.', 6000); } catch (x) { toast(x.message, 6000); } };
 }
 function pAturTombol() { const h = $('#hapus'); if (h) h.onclick = () => { if (!confirm('Hapus token dari HP ini?')) return; S.token = ''; localStorage.removeItem('sh_token'); pAtur(); toast('Token dihapus dari HP ini'); }; }
 
