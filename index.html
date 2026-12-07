@@ -55,6 +55,15 @@ pre{white-space:pre-wrap;background:#110f17;border-radius:12px;padding:12px;font
 ol.guide{padding-left:20px;margin:6px 0}ol.guide li{margin:6px 0}
 code{background:#110f17;padding:1px 6px;border-radius:6px;font-size:13px}
 a{color:var(--blue)}
+.chip.on{background:var(--acc);color:#221c22;font-weight:700}
+.mix{display:grid;gap:6px}.mix b{font-size:15px}
+.mixbar{display:flex;height:12px;border-radius:8px;overflow:hidden;background:#110f17}.mixbar i{display:block;height:100%;transition:width .2s}
+#mixA{background:linear-gradient(90deg,#3ecf7a,#2aa760)}#mixB{background:linear-gradient(90deg,#ffb020,#ff8a3d)}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);height:32px}
+.pick.fmt div{padding:10px 8px}.pick.fmt div b{font-size:14px}
+details.more{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px}details.more summary{padding:10px 0 4px;font-weight:800;cursor:pointer}
+video.tegak{max-height:78vh;width:auto;max-width:100%;display:block;margin:10px auto 0}
+.tog{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:10px}.tog input{width:auto;transform:scale(1.4)}
 </style>
 </head>
 <body>
@@ -83,7 +92,7 @@ async function gh(path, opt = {}) {
   if (r.status === 204) return null;
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const m = { 401: 'Token salah atau sudah kedaluwarsa. Buat token baru di tab ⚙️ Atur.', 403: 'Token tidak punya izin ini (perlu Actions: Read and write, Contents: Read).', 404: 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.', 422: 'Isian ditolak GitHub: ' + (j.message || '') }[r.status];
+    const m = { 401: 'Token salah atau sudah kedaluwarsa. Buat token baru di tab ⚙️ Atur.', 403: 'Token tidak punya izin ini (perlu Actions: Read and write, Contents: Read and write).', 404: 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.', 422: 'Isian ditolak GitHub: ' + (j.message || '') }[r.status];
     throw new Error(m || ('GitHub ' + r.status + ': ' + (j.message || '')));
   }
   return j;
@@ -94,51 +103,167 @@ const R = p => '/repos/' + S.repo + p;
 const SUARA = [['edge', 'Ardi · Indonesia, pria'], ['edge:id-ID-GadisNeural', 'Gadis · Indonesia, wanita'], ['edge:jv-ID-DimasNeural', 'Dimas · Jawa, pria'], ['edge:jv-ID-SitiNeural', 'Siti · Jawa, wanita'], ['edge:su-ID-JajangNeural', 'Jajang · Sunda, pria'], ['edge:su-ID-TutiNeural', 'Tuti · Sunda, wanita'], ['edge:ms-MY-OsmanNeural', 'Osman · Melayu, pria'], ['edge:ms-MY-YasminNeural', 'Yasmin · Melayu, wanita'],
   ['gemini:Kore', '✨ Gemini Kore · wanita, tegas'], ['gemini:Charon', '✨ Gemini Charon · pria, informatif'], ['gemini:Puck', '✨ Gemini Puck · pria, ceria'], ['gemini:Aoede', '✨ Gemini Aoede · wanita, ringan'], ['gemini:Fenrir', '✨ Gemini Fenrir · pria, bersemangat'], ['gemini:Leda', '✨ Gemini Leda · wanita, muda'], ['gemini:Orus', '✨ Gemini Orus · pria, mantap'], ['gemini:Sulafat', '✨ Gemini Sulafat · wanita, hangat']];
 const CONTOH = ['Kenapa langit berwarna biru?', 'Kenapa kucing suka kotak?', 'Bagaimana pesawat bisa terbang?', 'Kenapa es mengapung di air?', 'Kenapa kita menguap?'];
+const FORMAT = [['9x16', '📱 Shorts · TikTok · Reels', '9:16 · 1080p'], ['9x16-720', '📱 9:16 hemat kuota', '720p · file kecil'], ['16x9', '🖥️ YouTube', '16:9 · 1080p'], ['16x9-720', '🖥️ YouTube hemat', '16:9 · 720p'],
+  ['4x5', '🖼️ Instagram feed', '4:5 · 1080p'], ['1x1', '⬛ Kotak', '1:1 · 1080p'], ['dua', '📱+🖥️ Shorts + YouTube', '2 file sekaligus'], ['semua', '📱+🖥️+⬛ Tiga ukuran', '9:16, 16:9, 1:1']];
+const TAMPIL = [['penuh', '🖼️ Penuh layar (footage saja)'], ['latar', '🧍 Latar di belakang karakter'], ['kartu', '🃏 Kartu di atas animasi']];
+const DURASI = [['pendek', 'Pendek ±20-30 detik'], ['sedang', 'Sedang ±35-45 detik'], ['panjang', 'Panjang ±55-75 detik'], ['lama', 'Lama ±1,5-2 menit']];
+const VOL = [['0', 'Mati'], ['0.5', 'Pelan'], ['1', 'Normal'], ['1.5', 'Keras']];
+const LAJU = [['-10%', 'Lambat'], ['+0%', 'Normal'], ['+8%', 'Sedikit cepat (bawaan)'], ['+15%', 'Cepat'], ['+25%', 'Sangat cepat']];
+const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}" ${String(cur) === v ? 'selected' : ''}>${t}</option>`).join('');
+const porsiTeks = v => +v === 0 ? 'Animasi saja' : +v >= 100 ? 'Footage asli semua' : `${v}% footage asli · ${100 - v}% animasi`;
+const SR = { blob: null, nama: '', rec: null, t0: 0, tick: null };   // rekaman suara yang disiapkan
+
 function pBuat() {
-  const p = Object.assign({ mode: 'topik', karakter: '2d', suara: 'edge', model: 'qwen2.5:3b', media: 'tidak', bahasa: 'id', adegan: 'ai' }, S.pilih);
+  const p = Object.assign({ mode: 'topik', karakter: '2d', suara: 'edge', model: 'qwen2.5:3b', porsi: 0, tampil: 'penuh', jenis: 'campur', bahasa: 'id', adegan: 'ai',
+    format: '9x16', durasi: 'sedang', musik: '1', efek: '1', laju: '+8%' }, S.pilih);
+  if (p.media === 'ya' && !S.pilih.porsi) p.porsi = 40;
   main.innerHTML = `<h1>Buat video 🎬</h1><p class="sub">Dibuat di server GitHub, laptop boleh mati. Selesai ±15-30 menit (3D lebih lama).</p>
   ${!S.token ? '<div class="note">Pertama kali: isi token di tab <b>⚙️ Atur</b> dulu.</div>' : ''}
   <div class="card">
-    <div class="seg" id="mode"><button data-m="topik" class="${p.mode === 'topik' ? 'on' : ''}">🧠 AI tulis naskah</button><button data-m="naskah" class="${p.mode === 'naskah' ? 'on' : ''}">📋 Naskah sendiri</button></div>
-    <div id="fTopik" ${p.mode === 'naskah' ? 'hidden' : ''}><label>Topik / pertanyaan</label><input id="topik" placeholder="contoh: Kenapa langit berwarna biru?" maxlength="150">
+    <div class="seg" id="mode"><button data-m="topik">🧠 AI tulis</button><button data-m="naskah">📋 Naskahku</button><button data-m="suara">🎙️ Suaraku</button></div>
+    <div id="fTopik"><label>Topik / pertanyaan</label><input id="topik" placeholder="contoh: Kenapa langit berwarna biru?" maxlength="150">
       <div class="chips">${CONTOH.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>
-    <div id="fNaskah" ${p.mode === 'naskah' ? '' : 'hidden'}><label>Judul (opsional)</label><input id="judul" placeholder="judul video" maxlength="150">
-      <label>Naskah (satu kalimat per baris)</label><textarea id="naskah" placeholder="Tempel naskah dari ChatGPT/Gemini di sini.&#10;Boleh pakai tanda [uang] atau [video: kata kunci]."></textarea><div class="small" id="hitung"></div></div>
+    <div id="fJudul"><label>Judul (opsional)</label><input id="judul" placeholder="judul video" maxlength="150"></div>
+    <div id="fSuara"><label>Rekaman suaramu</label>
+      <div class="row"><button class="btn" id="rec">⏺ Rekam sekarang</button><button class="btn" id="pilihF">📁 Pilih file</button><input type="file" id="fin" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.aac,.webm,.flac" hidden></div>
+      <div id="recInfo" class="small" style="margin-top:8px">Suara dari Google AI Studio, ElevenLabs, CapCut, perekam HP, dll. Maks. 40 MB.</div><div id="recPrev"></div></div>
+    <div id="fNaskah"><label id="lNaskah">Naskah (satu kalimat per baris)</label><textarea id="naskah" placeholder="Tempel naskah dari ChatGPT/Gemini di sini.&#10;Boleh pakai tanda [uang] atau [video: kata kunci]."></textarea><div class="small" id="hitung"></div></div>
+
     <label>Karakter animasi</label>
     <div class="pick" id="kar"><div data-k="2d" class="${p.karakter === '2d' ? 'on' : ''}"><b>🧍 Stickman 2D</b><small>cepat · ±15 menit</small></div><div data-k="3d" class="${p.karakter === '3d' ? 'on' : ''}"><b>🧊 Kartun 3D</b><small>lebih lama · ±30-50 menit</small></div></div>
-    <label>Suara</label><select id="suara">${SUARA.map(([v, t]) => `<option value="${v}" ${p.suara === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <div class="two"><div><label>Model AI</label><select id="model">${[['qwen2.5:3b', '3b · cepat'], ['qwen2.5:7b', '7b · lebih bagus'], ['qwen2.5:1.5b', '1.5b · uji coba']].map(([v, t]) => `<option value="${v}" ${p.model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div><label>Bahasa</label><select id="bahasa"><option value="id">Indonesia</option><option value="en" ${p.bahasa === 'en' ? 'selected' : ''}>English</option></select></div>
-      <div><label>Video/foto nyata</label><select id="media"><option value="tidak">Tidak</option><option value="ya" ${p.media === 'ya' ? 'selected' : ''}>Ya (Pixabay)</option></select></div>
-      <div><label>Adegan dipilih</label><select id="adegan"><option value="ai">oleh AI</option><option value="otomatis" ${p.adegan === 'otomatis' ? 'selected' : ''}>otomatis (cepat)</option></select></div></div>
-    <div style="margin-top:16px"><button class="btn pri full" id="go">🚀 Buat video</button></div>
+
+    <label>Campuran footage asli : animasi</label>
+    <div class="mix"><div class="mixbar"><i id="mixA"></i><i id="mixB"></i></div><input type="range" id="porsi" min="0" max="100" step="10" value="${+p.porsi || 0}"><b id="porsiT"></b></div>
+    <div class="chips">${[0, 20, 30, 50, 70, 100].map(v => `<span class="chip" data-porsi="${v}">${v === 0 ? 'Animasi saja' : v === 100 ? '100% asli' : v + '/' + (100 - v)}</span>`).join('')}</div>
+    <div id="fMedia" class="two"><div><label>Footage tampil</label><select id="tampil">${opts(TAMPIL, p.tampil)}</select></div>
+      <div><label>Jenis footage</label><select id="jenis">${opts([['campur', 'Video + foto'], ['video', 'Video saja'], ['foto', 'Foto saja']], p.jenis)}</select></div>
+      <div class="small" style="grid-column:1/-1">Footage dari Pixabay (perlu secret <code>PIXABAY_KEY</code>), dicari otomatis sesuai isi tiap kalimat. Persen = bagian kalimat yang memakai footage.</div></div>
+
+    <label>Ukuran video</label>
+    <div class="pick fmt" id="fmt">${FORMAT.map(([v, t, s]) => `<div data-f="${v}" class="${p.format === v ? 'on' : ''}"><b>${t}</b><small>${s}</small></div>`).join('')}</div>
+    <div class="small" style="margin-top:6px">Ukuran melebar (16:9, 4:5, 1:1): animasi tegak di tengah dengan latar blur di kiri-kanan.</div>
+
+    <div id="fSuaraAI" class="two"><div style="grid-column:1/-1"><label>Suara</label><select id="suara">${opts(SUARA, p.suara)}</select></div>
+      <div style="grid-column:1/-1"><label>Kecepatan bicara (suara Edge)</label><select id="laju">${opts(LAJU, p.laju)}</select></div></div>
+
+    <details class="more"><summary>⚙️ Opsi lain</summary>
+      <div class="two">
+        <div id="fDurasi"><label>Panjang naskah AI</label><select id="durasi">${opts(DURASI, p.durasi)}</select></div>
+        <div><label>Bahasa</label><select id="bahasa">${opts([['id', 'Indonesia'], ['en', 'English']], p.bahasa)}</select></div>
+        <div><label>Musik latar</label><select id="musik">${opts(VOL, p.musik)}</select></div>
+        <div><label>Efek suara</label><select id="efek">${opts(VOL, p.efek)}</select></div>
+        <div id="fModel"><label>Model AI</label><select id="model">${opts([['qwen2.5:3b', '3b · cepat'], ['qwen2.5:7b', '7b · lebih bagus'], ['qwen2.5:1.5b', '1.5b · uji coba']], p.model)}</select></div>
+        <div><label>Adegan dipilih</label><select id="adegan">${opts([['ai', 'oleh AI'], ['otomatis', 'otomatis (cepat)']], p.adegan)}</select></div>
+      </div></details>
+    <div class="small" id="perkiraan" style="margin-top:12px"></div>
+    <div style="margin-top:12px"><button class="btn pri full" id="go">🚀 Buat video</button></div>
     <div id="hasilBuat"></div>
   </div>`;
-  let mode = p.mode, kar = p.karakter;
-  document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('on', x === b)); $('#fTopik').hidden = mode !== 'topik'; $('#fNaskah').hidden = mode !== 'naskah'; });
-  document.querySelectorAll('#kar div').forEach(d => d.onclick = () => { kar = d.dataset.k; document.querySelectorAll('#kar div').forEach(x => x.classList.toggle('on', x === d)); });
-  document.querySelectorAll('.chip').forEach(c => c.onclick = () => $('#topik').value = c.textContent);
+  let mode = p.mode, kar = p.karakter, fmt = p.format;
+  const on = (sel, el) => document.querySelectorAll(sel).forEach(x => x.classList.toggle('on', x === el));
+  const atur = () => {
+    document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    $('#fTopik').hidden = mode !== 'topik'; $('#fJudul').hidden = mode === 'topik'; $('#fSuara').hidden = mode !== 'suara';
+    $('#fNaskah').hidden = mode === 'topik'; $('#fSuaraAI').hidden = mode === 'suara'; $('#fDurasi').hidden = mode !== 'topik';
+    $('#lNaskah').textContent = mode === 'suara' ? 'Naskah (opsional: kalau kosong, rekaman didengarkan & dijadikan naskah)' : 'Naskah (satu kalimat per baris)';
+    const v = +$('#porsi').value; $('#porsiT').textContent = porsiTeks(v); $('#mixA').style.width = v + '%'; $('#mixB').style.width = (100 - v) + '%'; $('#fMedia').hidden = !v;
+    document.querySelectorAll('[data-porsi]').forEach(c => c.classList.toggle('on', +c.dataset.porsi === v));
+    const dasar = kar === '3d' ? 40 : 17, extra = { dua: 2, semua: 3 }[fmt] || (fmt === '9x16' ? 0 : 1);
+    $('#perkiraan').textContent = `⏱️ Perkiraan ±${dasar + extra + (v ? 2 : 0)}-${dasar + 10 + extra + (v ? 3 : 0)} menit di server GitHub (dari kuota gratis 2.000 menit/bulan).`;
+  };
+  document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; atur(); });
+  document.querySelectorAll('#kar div').forEach(d => d.onclick = () => { kar = d.dataset.k; on('#kar div', d); atur(); });
+  document.querySelectorAll('#fmt div').forEach(d => d.onclick = () => { fmt = d.dataset.f; on('#fmt div', d); atur(); });
+  document.querySelectorAll('[data-porsi]').forEach(c => c.onclick = () => { $('#porsi').value = c.dataset.porsi; atur(); });
+  $('#porsi').oninput = atur;
+  document.querySelectorAll('.chip:not([data-porsi])').forEach(c => c.onclick = () => $('#topik').value = c.textContent);
   const hitung = () => { const l = $('#naskah').value.split('\n').filter(x => x.trim()).length, w = $('#naskah').value.split(/\s+/).filter(Boolean).length; $('#hitung').textContent = `${l} kalimat · ${w} kata · ±${Math.round(w / 2.4)} detik`; };
   $('#naskah').oninput = hitung;
+  // rekaman suara: rekam langsung di HP, atau pilih file
+  const tampilRekaman = () => {
+    if (!SR.blob) { $('#recPrev').innerHTML = ''; return; }
+    $('#recPrev').innerHTML = `<div class="okb">🎵 <b>${esc(SR.nama)}</b> · ${mb(SR.blob.size)} <button class="btn sm" id="recX" style="margin-left:6px">✕ Buang</button></div><audio controls src="${URL.createObjectURL(SR.blob)}" style="width:100%"></audio>`;
+    $('#recX').onclick = () => { SR.blob = null; tampilRekaman(); };
+  };
+  tampilRekaman();
+  $('#pilihF').onclick = () => $('#fin').click();
+  $('#fin').onchange = () => { const f = $('#fin').files[0]; if (!f) return; if (f.size > 40e6) return toast('File terlalu besar (maks. 40 MB)'); SR.blob = f; SR.nama = f.name; $('#fin').value = ''; tampilRekaman(); };
+  $('#rec').onclick = async () => {
+    if (SR.rec && SR.rec.state === 'recording') { SR.rec.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast('HP/browser ini tidak bisa merekam. Pakai 📁 Pilih file dari aplikasi perekam.', 5000);
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const tipe = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const ch = []; SR.rec = new MediaRecorder(st, tipe ? { mimeType: tipe, audioBitsPerSecond: 96000 } : {});
+      SR.rec.ondataavailable = e => e.data.size && ch.push(e.data);
+      SR.rec.onstop = () => { st.getTracks().forEach(t => t.stop()); clearInterval(SR.tick); const ty = SR.rec.mimeType || tipe || 'audio/webm';
+        SR.blob = new Blob(ch, { type: ty }); SR.nama = 'rekaman-' + new Date().toTimeString().slice(0, 5).replace(':', '') + (ty.includes('mp4') ? '.m4a' : ty.includes('ogg') ? '.ogg' : '.webm');
+        $('#rec').textContent = '⏺ Rekam ulang'; $('#rec').classList.remove('bad'); $('#recInfo').textContent = 'Rekaman siap. Dengarkan dulu di bawah.'; tampilRekaman(); };
+      SR.rec.start(1000); SR.t0 = Date.now(); $('#rec').textContent = '⏹ Selesai'; $('#rec').classList.add('bad');
+      SR.tick = setInterval(() => $('#recInfo').innerHTML = `<b style="color:var(--bad)">● Merekam ${Math.round((Date.now() - SR.t0) / 1000)} detik</b> · bicara jelas, dekatkan HP.`, 500);
+    } catch (e) { toast('Mikrofon tidak bisa dipakai: ' + e.message, 5000); }
+  };
+  atur(); if (mode !== 'topik') hitung();
+
   $('#go').onclick = async () => {
-    const pil = { mode, karakter: kar, suara: $('#suara').value, model: $('#model').value, media: $('#media').value, bahasa: $('#bahasa').value, adegan: $('#adegan').value };
-    const topik = mode === 'topik' ? $('#topik').value.trim() : $('#judul').value.trim(), naskah = mode === 'naskah' ? $('#naskah').value.trim() : '';
+    const porsi = +$('#porsi').value;
+    const pil = { mode, karakter: kar, suara: $('#suara').value, model: $('#model').value, porsi, tampil: $('#tampil').value, jenis: $('#jenis').value, bahasa: $('#bahasa').value,
+      adegan: $('#adegan').value, format: fmt, durasi: $('#durasi').value, musik: $('#musik').value, efek: $('#efek').value, laju: $('#laju').value };
+    const topik = mode === 'topik' ? $('#topik').value.trim() : $('#judul').value.trim(), naskah = mode !== 'topik' ? $('#naskah').value.trim() : '';
     if (mode === 'topik' && !topik) return toast('Isi topik dulu');
     if (mode === 'naskah' && naskah.split('\n').filter(x => x.trim()).length < 3) return toast('Naskah minimal 3 kalimat');
+    if (mode === 'suara' && !SR.blob) return toast('Rekam atau pilih file suara dulu');
+    if (SR.rec && SR.rec.state === 'recording') return toast('Hentikan rekaman dulu (⏹ Selesai)');
     S.pilih = pil; localStorage.sh_pilih = JSON.stringify(pil);
-    const b = $('#go'); b.disabled = true; b.innerHTML = '<i class="spin"></i> Mengirim…';
+    const b = $('#go'); b.disabled = true;
+    const opsi = { format: fmt, musik: +pil.musik, efek: +pil.efek };
+    if (mode === 'topik') opsi.durasi = pil.durasi;
+    if (porsi) { opsi.porsi = porsi / 100; opsi.media_mode = pil.tampil; opsi.media_jenis = pil.jenis; }
+    if (mode !== 'suara' && pil.suara.startsWith('edge')) opsi.kecepatan = pil.laju;
     try {
-      await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { topik, naskah, karakter: kar, suara: pil.suara, model: pil.model, media: pil.media, bahasa: pil.bahasa, adegan: pil.adegan } }) });
+      if (mode === 'suara') { b.innerHTML = '<i class="spin"></i> Mengunggah suara…'; opsi.suara_file = await unggahSuara(SR.blob, SR.nama); }
+      b.innerHTML = '<i class="spin"></i> Mengirim…';
+      await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: {
+        topik, naskah, karakter: kar, suara: mode === 'suara' ? 'edge' : pil.suara, model: pil.model, media: porsi ? String(porsi) : 'tidak', bahasa: pil.bahasa, adegan: pil.adegan, opsi: JSON.stringify(opsi) } }) });
       $('#hasilBuat').innerHTML = '<div class="okb">✅ Terkirim! Server GitHub mulai bekerja. Pantau di tab <b>⏳ Proses</b>. Kamu boleh menutup aplikasi ini.</div>';
-      if (mode === 'topik') $('#topik').value = ''; else { $('#naskah').value = ''; $('#judul').value = ''; }
-      setTimeout(() => location.hash = '#proses', 2500);
+      $('#topik').value = ''; $('#naskah').value = ''; $('#judul').value = ''; SR.blob = null; tampilRekaman();
+      S.tunggu = Date.now(); setTimeout(() => location.hash = '#proses', 2500);
     } catch (e) { $('#hasilBuat').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
     b.disabled = false; b.innerHTML = '🚀 Buat video';
   };
 }
 
+// Rekaman suara disimpan di cabang 'unggahan' repo privatmu (bukan cabang utama), lalu dihapus otomatis setelah video jadi.
+async function unggahSuara(blob, nama) {
+  const ext = ((nama.match(/\.(\w{2,5})$/) || [])[1] || 'webm').toLowerCase();
+  const path = `suara/${Date.now()}.${ext}`;
+  const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('file tidak terbaca')); r.readAsDataURL(blob); });
+  try {
+    try { await gh(R('/git/ref/heads/unggahan')); }
+    catch (e) { const m = await gh(R('/git/ref/heads/main')); await gh(R('/git/refs'), { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/unggahan', sha: m.object.sha }) }); }
+    await gh(R('/contents/' + path), { method: 'PUT', body: JSON.stringify({ message: 'rekaman suara dari Studio HP', content: b64, branch: 'unggahan' }) });
+  } catch (e) {
+    if (/izin|403|404/.test(e.message)) throw new Error('Token belum boleh mengunggah. Di tab ⚙️ Atur, ikuti "Izin unggah suara & hapus video": ubah Contents menjadi Read and write.');
+    throw e;
+  }
+  return path;
+}
+
 // ---------- Proses ----------
-async function muatRuns() { const j = await gh(R(`/actions/workflows/${WF}/runs?per_page=15`)); S.runs = j.workflow_runs || []; const n = S.runs.filter(r => r.status !== 'completed').length; $('#nRun').hidden = !n; $('#nRun').textContent = n; return S.runs; }
+async function muatRuns() {
+  const j = await gh(R(`/actions/workflows/${WF}/runs?per_page=15`)); const lama = S.aktif || new Set(); S.runs = j.workflow_runs || [];
+  const aktif = S.runs.filter(r => r.status !== 'completed'); S.aktif = new Set(aktif.map(r => r.id));
+  S.runs.filter(r => r.status === 'completed' && lama.has(r.id)).forEach(r => kabari(r));
+  $('#nRun').hidden = !aktif.length; $('#nRun').textContent = aktif.length; return S.runs;
+}
+function kabari(r) {   // video baru saja selesai (selama aplikasi terbuka)
+  const ok = r.conclusion === 'success', t = (ok ? '🎉 Video jadi: ' : '❌ Gagal: ') + judulRun(r);
+  toast(t, 6000); if (navigator.vibrate) navigator.vibrate(ok ? [120, 80, 120] : 400);
+  if (localStorage.sh_notif === '1' && 'Notification' in window && Notification.permission === 'granted') {
+    const tampil = () => new Notification('Studio HP', { body: t, icon: 'icon-192.png', tag: 'run' + r.id });
+    navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(sw => sw.showNotification('Studio HP', { body: t, icon: 'icon-192.png', tag: 'run' + r.id })).catch(tampil) : tampil();
+  }
+}
 const IKON = r => r.status !== 'completed' ? (r.status === 'queued' ? '🕒' : '⚙️') : ({ success: '✅', failure: '❌', cancelled: '⛔' }[r.conclusion] || '⚪');
 const judulRun = r => (r.display_title || r.name || '').replace(/^🎬\s*/, '');
 async function pProses() {
@@ -151,7 +276,7 @@ async function pProses() {
       const aktif = runs.filter(r => r.status !== 'completed');
       const detail = {};
       for (const r of aktif.slice(0, 3)) { try { const j = await gh(R(`/actions/runs/${r.id}/jobs`)); detail[r.id] = (j.jobs || [])[0]; } catch (e) { } }
-      $('#rl').innerHTML = runs.map(r => {
+      $('#rl').innerHTML = (S.tunggu && Date.now() - S.tunggu < 60000 && !aktif.length ? '<div class="note"><i class="spin"></i> Permintaan baru sedang didaftarkan GitHub (±10-30 detik)…</div>' : '') + runs.map(r => {
         const job = detail[r.id], st = job ? job.steps.filter(s => !/^(Set up job|Post |Complete job)/.test(s.name)) : [];
         const sel = st.filter(s => s.status === 'completed').length, now = st.find(s => s.status === 'in_progress');
         const menit = Math.round((Date.now() - new Date(r.run_started_at || r.created_at)) / 60000);
@@ -161,10 +286,11 @@ async function pProses() {
           ${r.status === 'queued' ? '<div class="small">Menunggu server GitHub kosong…</div>' : ''}
           ${r.conclusion === 'success' ? '<div class="small" style="color:#9be0b6">Selesai. Lihat di tab 📼 Video.</div>' : ''}
           ${r.conclusion === 'failure' ? '<div class="small" style="color:var(--bad)">Gagal. Buka log untuk melihat sebabnya, lalu coba lagi.</div>' : ''}
-          <div class="row" style="margin-top:8px">${r.status !== 'completed' ? `<button class="btn sm bad" data-cancel="${r.id}">⛔ Batalkan</button>` : ''}${r.conclusion === 'success' ? '<a class="btn sm" href="#video">📼 Lihat video</a>' : ''}<a class="btn sm" href="${r.html_url}" target="_blank" rel="noopener">📜 Log</a></div>
+          <div class="row" style="margin-top:8px">${r.status !== 'completed' ? `<button class="btn sm bad" data-cancel="${r.id}">⛔ Batalkan</button>` : ''}${r.conclusion === 'success' ? '<a class="btn sm" href="#video">📼 Lihat video</a>' : ''}${r.conclusion === 'failure' || r.conclusion === 'cancelled' ? `<button class="btn sm" data-ulang="${r.id}">🔁 Coba lagi</button>` : ''}<a class="btn sm" href="${r.html_url}" target="_blank" rel="noopener">📜 Log</a></div>
         </div></div></div>`;
       }).join('');
       document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => { if (!confirm('Batalkan pembuatan video ini?')) return; try { await gh(R(`/actions/runs/${b.dataset.cancel}/cancel`), { method: 'POST' }); toast('Dibatalkan'); setTimeout(draw, 3000); } catch (e) { toast(e.message, 6000); } });
+      document.querySelectorAll('[data-ulang]').forEach(b => b.onclick = async () => { if (!confirm('Jalankan lagi dengan pilihan yang sama?')) return; try { await gh(R(`/actions/runs/${b.dataset.ulang}/rerun`), { method: 'POST' }); toast('Dijalankan lagi'); setTimeout(draw, 4000); } catch (e) { toast(e.message, 6000); } });
     } catch (e) { $('#rl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
   await draw(); clearInterval(S.timer); S.timer = setInterval(draw, 15000);
@@ -177,32 +303,65 @@ async function aset(a, tipe) {   // unduh file rilis privat lewat API (token), j
   if (!r.ok) throw new Error('gagal mengunduh ' + a.name + ' (' + r.status + ')');
   const b = await r.blob(); S.blobs[k] = { blob: b, url: URL.createObjectURL(b) }; return S.blobs[k];
 }
+// Alamat sementara (±5 menit) langsung ke file di GitHub: video bisa diputar sambil dimuat (streaming), tanpa mengunduh semuanya dulu.
+async function alamatAset(a) {
+  const c = new AbortController();
+  const r = await fetch(a.url, { headers: { Accept: 'application/octet-stream', Authorization: 'Bearer ' + S.token }, signal: c.signal });
+  const u = r.url; c.abort();
+  if (!r.ok) throw new Error('gagal membuka ' + a.name + ' (' + r.status + ')');
+  if (!u || u.startsWith('https://api.github.com')) return null;
+  return u;
+}
+const VARIAN = n => /-youtube\.mp4$/.test(n) ? ['🖥️ 16:9', 'YouTube'] : /-kotak\.mp4$/.test(n) ? ['⬛ 1:1', 'kotak'] : ['📱 9:16', 'Shorts'];
 async function pVideo() {
-  main.innerHTML = `<h1>Video 📼</h1><p class="sub">Hasil dari server GitHub (tersimpan di Releases repo privatmu).</p><div id="vl"><div class="card"><i class="spin"></i> Memuat…</div></div>`;
+  main.innerHTML = `<h1>Video 📼</h1><p class="sub">Hasil dari server GitHub (tersimpan di Releases repo privatmu). ▶ Putar langsung tanpa mengunduh.</p><div id="vl"><div class="card"><i class="spin"></i> Memuat…</div></div>`;
   try {
     S.rel = (await gh(R('/releases?per_page=30'))).filter(r => /^video-/.test(r.tag_name));
     if (!S.rel.length) { $('#vl').innerHTML = '<div class="card">Belum ada video jadi.</div>'; return; }
-    $('#vl').innerHTML = S.rel.map((r, i) => { const mp4 = r.assets.find(a => a.name.endsWith('.mp4'));
+    S.pilihV = {};
+    $('#vl').innerHTML = S.rel.map((r, i) => { const mp4s = r.assets.filter(a => a.name.endsWith('.mp4')), m0 = mp4s[0];
       return `<div class="card" id="v${i}"><div class="vid"><div class="thumb" id="th${i}">🎬</div><div><b>${esc((r.name || r.tag_name).replace(/^🎬\s*/, ''))}</b>
-        <div class="small">${ago(r.created_at)}${mp4 ? ' · ' + mb(mp4.size) : ''}</div>
-        <div class="row" style="margin-top:10px"><button class="btn sm pri" data-play="${i}">▶ Putar</button><button class="btn sm" data-dl="${i}">⬇️ Simpan</button><button class="btn sm" data-share="${i}">📤 Bagikan</button><button class="btn sm" data-teks="${i}">📣 Teks unggah</button></div></div></div><div id="box${i}"></div></div>`; }).join('');
+        <div class="small">${ago(r.created_at)}${m0 ? ' · ' + mb(m0.size) : ''}</div>
+        ${mp4s.length > 1 ? `<div class="chips">${mp4s.map((a, k) => `<span class="chip ${k ? '' : 'on'}" data-var="${i}:${a.id}">${VARIAN(a.name)[0]}</span>`).join('')}</div>` : ''}
+        <div class="row" style="margin-top:10px"><button class="btn sm pri" data-play="${i}">▶ Putar</button><button class="btn sm" data-dl="${i}">⬇️ Simpan</button><button class="btn sm" data-share="${i}">📤 Bagikan</button><button class="btn sm" data-teks="${i}">📣 Teks unggah</button><button class="btn sm" data-th="${i}">🖼️ Thumbnail</button><button class="btn sm bad" data-del="${i}">🗑️</button></div></div></div><div id="box${i}"></div></div>`; }).join('');
     S.rel.forEach(async (r, i) => { const t = r.assets.find(a => a.name === 'thumbnail.jpg'); if (!t) return; try { const x = await aset(t, 't'); const el = $('#th' + i); el.style.backgroundImage = `url(${x.url})`; el.textContent = ''; } catch (e) { } });
-    const mp4Of = i => S.rel[i].assets.find(a => a.name.endsWith('.mp4'));
-    const ambil = async (i, b) => { const a = mp4Of(i); if (!a) throw new Error('file video tidak ada'); const lama = b.innerHTML; b.innerHTML = '<i class="spin"></i>'; try { return await aset(a, 'v'); } finally { b.innerHTML = lama; } };
+    const mp4Of = i => { const as = S.rel[i].assets.filter(a => a.name.endsWith('.mp4')); return as.find(a => a.id === S.pilihV[i]) || as[0]; };
+    const sibuk = async (b, f) => { const lama = b.innerHTML; b.innerHTML = '<i class="spin"></i>'; b.disabled = true; try { return await f(); } finally { b.innerHTML = lama; b.disabled = false; } };
+    const ambil = (i, b) => { const a = mp4Of(i); if (!a) throw new Error('file video tidak ada'); return sibuk(b, () => aset(a, 'v')); };
     const gagal = (i, e) => { $('#box' + i).innerHTML = `<div class="err">${esc(e.message)}. <a href="${S.rel[i].html_url}" target="_blank" rel="noopener">Buka di GitHub</a> untuk memutar/mengunduh.</div>`; };
-    document.querySelectorAll('[data-play]').forEach(b => b.onclick = async () => { const i = +b.dataset.play; try { const x = await ambil(i, b); $('#box' + i).innerHTML = `<video src="${x.url}" controls playsinline autoplay></video>`; } catch (e) { gagal(i, e); } });
-    document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { const i = +b.dataset.dl; try { const x = await ambil(i, b); const a = document.createElement('a'); a.href = x.url; a.download = mp4Of(i).name; document.body.append(a); a.click(); a.remove(); toast('Disimpan ke folder Download'); } catch (e) { gagal(i, e); } });
+    document.querySelectorAll('[data-var]').forEach(c => c.onclick = () => { const [i, id] = c.dataset.var.split(':'); S.pilihV[i] = +id;
+      c.parentNode.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); const a = mp4Of(+i); c.closest('.card').querySelector('.small').textContent = ago(S.rel[i].created_at) + ' · ' + mb(a.size); $('#box' + i).innerHTML = ''; });
+    const putar = async (i, b) => {
+      const a = mp4Of(i); if (!a) throw new Error('file video tidak ada');
+      const u = await sibuk(b, () => alamatAset(a));
+      if (!u) { const x = await ambil(i, b); $('#box' + i).innerHTML = `<video src="${x.url}" controls playsinline autoplay></video>`; return; }
+      $('#box' + i).innerHTML = `<video controls playsinline autoplay preload="auto" class="${/-youtube|-kotak/.test(a.name) ? '' : 'tegak'}"></video><div class="small">Diputar langsung dari GitHub (streaming). Butuh ±${Math.max(1, Math.round(a.size / 1048576 / 8))} MB per menit tonton.</div>`;
+      const v = $('#box' + i + ' video'); v.src = u;
+      v.onerror = async () => { if (v._coba > 2) return; v._coba = (v._coba || 0) + 1; const t = v.currentTime; try { v.src = await alamatAset(a); v.currentTime = t; v.play().catch(() => { }); } catch (e) { gagal(i, e); } };   // alamat sementara kedaluwarsa: minta yang baru
+    };
+    document.querySelectorAll('[data-play]').forEach(b => b.onclick = async () => { const i = +b.dataset.play; try { await putar(i, b); } catch (e) { gagal(i, e); } });
+    document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { const i = +b.dataset.dl, a0 = mp4Of(i); try {
+      const u = await sibuk(b, () => alamatAset(a0)); const a = document.createElement('a'); a.download = a0.name; a.rel = 'noopener';
+      if (u) a.href = u; else a.href = (await ambil(i, b)).url;
+      document.body.append(a); a.click(); a.remove(); toast('Mengunduh ke folder Download HP…', 4000); } catch (e) { gagal(i, e); } });
     document.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => { const i = +b.dataset.share; try { const x = await ambil(i, b); const f = new File([x.blob], mp4Of(i).name, { type: 'video/mp4' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: S.rel[i].name }); else toast('HP ini tidak bisa berbagi file langsung. Pakai ⬇️ Simpan.', 5000); } catch (e) { if (e.name !== 'AbortError') gagal(i, e); } });
     document.querySelectorAll('[data-teks]').forEach(b => b.onclick = async () => { const i = +b.dataset.teks, a = S.rel[i].assets.find(x => x.name === 'publikasi.txt');
       if (!a) return toast('Teks unggah tidak ada'); try { const x = await aset(a, 'p'); const t = await x.blob.text(); $('#box' + i).innerHTML = `<pre>${esc(t)}</pre><button class="btn sm" id="cp${i}" style="margin-top:8px">📋 Salin semua</button>`; $('#cp' + i).onclick = () => navigator.clipboard.writeText(t).then(() => toast('Tersalin')); } catch (e) { gagal(i, e); } });
+    document.querySelectorAll('[data-th]').forEach(b => b.onclick = async () => { const i = +b.dataset.th, ts = S.rel[i].assets.filter(x => /^thumbnail.*\.jpg$/.test(x.name));
+      if (!ts.length) return toast('Thumbnail tidak ada'); try { const xs = await sibuk(b, () => Promise.all(ts.map(t => aset(t, 't'))));
+        $('#box' + i).innerHTML = `<div class="small" style="margin-top:8px">Tekan lama gambar untuk menyimpan.</div>` + xs.map((x, k) => `<a href="${x.url}" download="${esc(ts[k].name)}"><img src="${x.url}" style="width:${/youtube/.test(ts[k].name) ? '100%' : '48%'};border-radius:10px;margin-top:8px"></a>`).join(''); } catch (e) { gagal(i, e); } });
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const i = +b.dataset.del, r = S.rel[i];
+      if (!confirm(`Hapus video "${(r.name || '').replace(/^🎬\s*/, '')}" dari GitHub? Tidak bisa dibatalkan. (Simpan dulu kalau masih perlu.)`)) return;
+      try { await sibuk(b, async () => { await gh(R('/releases/' + r.id), { method: 'DELETE' }); await gh(R('/git/refs/tags/' + encodeURIComponent(r.tag_name)), { method: 'DELETE' }).catch(() => { }); }); toast('Video dihapus'); pVideo(); }
+      catch (e) { toast(/izin/.test(e.message) ? 'Token belum boleh menghapus: ubah Contents menjadi Read and write (tab ⚙️ Atur).' : e.message, 7000); } });
   } catch (e) { $('#vl').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
 // ---------- Atur ----------
 function pAtur() {
   const [own, rep] = S.repo.split('/');
-  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat & lihat video', target_name: own, expires_in: '365', actions: 'write', contents: 'read' });
+  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat, lihat, hapus video, unggah suara', target_name: own, expires_in: '365', actions: 'write', contents: 'write' });
   main.innerHTML = `<h1>Atur ⚙️</h1><p class="sub">Disimpan hanya di HP ini.</p>
   <div class="card"><h2>Sambungkan ke repo</h2>
     <label>Repo (pemilik/nama)</label><input id="repo" value="${esc(S.repo)}" autocapitalize="off" autocorrect="off">
@@ -211,9 +370,12 @@ function pAtur() {
   <div class="card"><h2>Cara membuat token (sekali saja)</h2><ol class="guide">
     <li>Buka <a href="${tokUrl}" target="_blank" rel="noopener">halaman token GitHub</a> (sudah terisi sebagian). Login kalau diminta.</li>
     <li><b>Repository access</b> → <b>Only select repositories</b> → pilih <code>${esc(rep || 'studio-lokal-stickman')}</code>.</li>
-    <li><b>Permissions → Repository</b>: <b>Actions</b> = Read and write, <b>Contents</b> = Read-only. Yang lain biarkan.</li>
+    <li><b>Permissions → Repository</b>: <b>Actions</b> = Read and write, <b>Contents</b> = Read and write. Yang lain biarkan.</li>
     <li>Klik <b>Generate token</b>, salin tokennya (diawali <code>github_pat_</code>), tempel di kolom Token di atas, lalu <b>Simpan & cek</b>.</li></ol>
     <div class="small">Token ini hanya bisa memakai repo itu saja. Kalau HP hilang, hapus token di github.com → Settings → Developer settings → Personal access tokens.</div></div>
+  <div class="card"><h2>Izin unggah suara & hapus video</h2><div class="small" style="font-size:13.5px">Token lama (Contents = Read-only) tetap bisa membuat & memutar video. Untuk <b>🎙️ Suaraku</b> dan <b>🗑️ hapus video</b>, ubah izinnya sekali:
+    <ol class="guide"><li>Buka <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">daftar token GitHub</a>, ketuk token <b>Studio HP</b>.</li><li>Ketuk <b>Edit</b>, lalu di <b>Repository permissions → Contents</b> pilih <b>Read and write</b>.</li><li>Gulir ke bawah, ketuk <b>Update</b>. Token di HP tidak perlu diganti.</li></ol></div></div>
+  <div class="card"><h2>Kabar saat video jadi</h2><label class="tog"><input type="checkbox" id="notif" ${localStorage.sh_notif === '1' ? 'checked' : ''}> 🔔 Notifikasi + getar saat video jadi</label><div class="small">Berlaku selama Studio HP terbuka (boleh di latar belakang). Kalau aplikasi ditutup, cek tab 📼 Video nanti.</div></div>
   <div class="card"><h2>Pasang seperti aplikasi</h2><div class="small" style="font-size:13.5px">Chrome Android: menu ⋮ → <b>Tambahkan ke layar utama</b> / <b>Instal aplikasi</b>. iPhone (Safari): tombol Bagikan → <b>Tambah ke Layar Utama</b>.</div></div>`;
   $('#simpan').onclick = async () => {
     const repo = $('#repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, ''), tok = $('#tok').value.trim();
@@ -225,6 +387,11 @@ function pAtur() {
     catch (e) { $('#cek').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
   pAturTombol();
+  $('#notif').onchange = async e => {
+    if (!e.target.checked) { localStorage.sh_notif = '0'; return; }
+    if ('Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted') toast('Izin notifikasi ditolak; tetap ada getar & pesan di layar.', 5000); }
+    localStorage.sh_notif = '1'; toast('Notifikasi aktif');
+  };
 }
 function pAturTombol() { const h = $('#hapus'); if (h) h.onclick = () => { if (!confirm('Hapus token dari HP ini?')) return; S.token = ''; localStorage.removeItem('sh_token'); pAtur(); toast('Token dihapus dari HP ini'); }; }
 
@@ -238,6 +405,7 @@ function route() {
 }
 addEventListener('hashchange', route); route();
 if (S.token) muatRuns().catch(() => { });
+setInterval(() => { if (S.token && S.aktif && S.aktif.size && location.hash !== '#proses') muatRuns().catch(() => { }); }, 30000);   // pantau video yang sedang dibuat
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 </script>
 </body>
