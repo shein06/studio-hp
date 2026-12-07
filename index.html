@@ -83,7 +83,7 @@ async function gh(path, opt = {}) {
   if (r.status === 204) return null;
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const m = { 401: 'Token salah atau sudah kedaluwarsa. Buat token baru di tab ⚙️ Atur.', 403: 'Token tidak punya izin ini (perlu Actions: Read and write, Contents: Read and write).', 404: 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.', 422: 'Isian ditolak GitHub: ' + (j.message || '') + (/inputs?/i.test(j.message || '') ? ' (workflow buat-video.yml di repo studio-lokal-stickman belum punya input suara_file, lihat catatan di Claude)' : '') }[r.status];
+    const m = { 401: 'Token salah atau sudah kedaluwarsa. Buat token baru di tab ⚙️ Atur.', 403: 'Token tidak punya izin ini (perlu Actions: Read and write, Contents: Read).', 404: 'Repo tidak ditemukan, atau token tidak diberi akses ke repo ini.', 422: 'Isian ditolak GitHub: ' + (j.message || '') }[r.status];
     throw new Error(m || ('GitHub ' + r.status + ': ' + (j.message || '')));
   }
   return j;
@@ -91,7 +91,7 @@ async function gh(path, opt = {}) {
 const R = p => '/repos/' + S.repo + p;
 
 // ---------- Buat ----------
-const SUARA = [['upload', '📁 Upload suara sendiri (Google AI Studio dll)'], ['edge', 'Ardi · Indonesia, pria'], ['edge:id-ID-GadisNeural', 'Gadis · Indonesia, wanita'], ['edge:jv-ID-DimasNeural', 'Dimas · Jawa, pria'], ['edge:jv-ID-SitiNeural', 'Siti · Jawa, wanita'], ['edge:su-ID-JajangNeural', 'Jajang · Sunda, pria'], ['edge:su-ID-TutiNeural', 'Tuti · Sunda, wanita'], ['edge:ms-MY-OsmanNeural', 'Osman · Melayu, pria'], ['edge:ms-MY-YasminNeural', 'Yasmin · Melayu, wanita'],
+const SUARA = [['edge', 'Ardi · Indonesia, pria'], ['edge:id-ID-GadisNeural', 'Gadis · Indonesia, wanita'], ['edge:jv-ID-DimasNeural', 'Dimas · Jawa, pria'], ['edge:jv-ID-SitiNeural', 'Siti · Jawa, wanita'], ['edge:su-ID-JajangNeural', 'Jajang · Sunda, pria'], ['edge:su-ID-TutiNeural', 'Tuti · Sunda, wanita'], ['edge:ms-MY-OsmanNeural', 'Osman · Melayu, pria'], ['edge:ms-MY-YasminNeural', 'Yasmin · Melayu, wanita'],
   ['gemini:Kore', '✨ Gemini Kore · wanita, tegas'], ['gemini:Charon', '✨ Gemini Charon · pria, informatif'], ['gemini:Puck', '✨ Gemini Puck · pria, ceria'], ['gemini:Aoede', '✨ Gemini Aoede · wanita, ringan'], ['gemini:Fenrir', '✨ Gemini Fenrir · pria, bersemangat'], ['gemini:Leda', '✨ Gemini Leda · wanita, muda'], ['gemini:Orus', '✨ Gemini Orus · pria, mantap'], ['gemini:Sulafat', '✨ Gemini Sulafat · wanita, hangat']];
 const CONTOH = ['Kenapa langit berwarna biru?', 'Kenapa kucing suka kotak?', 'Bagaimana pesawat bisa terbang?', 'Kenapa es mengapung di air?', 'Kenapa kita menguap?'];
 function pBuat() {
@@ -107,8 +107,6 @@ function pBuat() {
     <label>Karakter animasi</label>
     <div class="pick" id="kar"><div data-k="2d" class="${p.karakter === '2d' ? 'on' : ''}"><b>🧍 Stickman 2D</b><small>cepat · ±15 menit</small></div><div data-k="3d" class="${p.karakter === '3d' ? 'on' : ''}"><b>🧊 Kartun 3D</b><small>lebih lama · ±30-50 menit</small></div></div>
     <label>Suara</label><select id="suara">${SUARA.map(([v, t]) => `<option value="${v}" ${p.suara === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <div id="fUpload" ${p.suara === 'upload' ? '' : 'hidden'}><label>File voice over (mp3, wav, m4a, ogg)</label><input id="vo" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-      <div class="note">Pakai mode <b>📋 Naskah sendiri</b> dan tempel teks yang sama persis dengan isi suaranya, supaya gambar pas dengan suara. Maks 25 MB.</div><audio id="voPrev" controls style="width:100%;margin-top:8px" hidden></audio></div>
     <div class="two"><div><label>Model AI</label><select id="model">${[['qwen2.5:3b', '3b · cepat'], ['qwen2.5:7b', '7b · lebih bagus'], ['qwen2.5:1.5b', '1.5b · uji coba']].map(([v, t]) => `<option value="${v}" ${p.model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div><label>Bahasa</label><select id="bahasa"><option value="id">Indonesia</option><option value="en" ${p.bahasa === 'en' ? 'selected' : ''}>English</option></select></div>
       <div><label>Video/foto nyata</label><select id="media"><option value="tidak">Tidak</option><option value="ya" ${p.media === 'ya' ? 'selected' : ''}>Ya (Pixabay)</option></select></div>
@@ -122,27 +120,15 @@ function pBuat() {
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => $('#topik').value = c.textContent);
   const hitung = () => { const l = $('#naskah').value.split('\n').filter(x => x.trim()).length, w = $('#naskah').value.split(/\s+/).filter(Boolean).length; $('#hitung').textContent = `${l} kalimat · ${w} kata · ±${Math.round(w / 2.4)} detik`; };
   $('#naskah').oninput = hitung;
-  $('#suara').onchange = () => { $('#fUpload').hidden = $('#suara').value !== 'upload'; };
-  $('#vo').onchange = () => { const f = $('#vo').files[0], a = $('#voPrev'); if (a.src) URL.revokeObjectURL(a.src); if (f) { a.src = URL.createObjectURL(f); a.hidden = false; } else a.hidden = true; };
   $('#go').onclick = async () => {
     const pil = { mode, karakter: kar, suara: $('#suara').value, model: $('#model').value, media: $('#media').value, bahasa: $('#bahasa').value, adegan: $('#adegan').value };
     const topik = mode === 'topik' ? $('#topik').value.trim() : $('#judul').value.trim(), naskah = mode === 'naskah' ? $('#naskah').value.trim() : '';
     if (mode === 'topik' && !topik) return toast('Isi topik dulu');
     if (mode === 'naskah' && naskah.split('\n').filter(x => x.trim()).length < 3) return toast('Naskah minimal 3 kalimat');
-    const vf = pil.suara === 'upload' ? $('#vo').files[0] : null;
-    if (pil.suara === 'upload') { if (!vf) return toast('Pilih file suara dulu'); if (vf.size > 25 * 1048576) return toast('File suara maksimal 25 MB'); if (mode !== 'naskah') return toast('Upload suara memakai mode Naskah sendiri'); }
     S.pilih = pil; localStorage.sh_pilih = JSON.stringify(pil);
     const b = $('#go'); b.disabled = true; b.innerHTML = '<i class="spin"></i> Mengirim…';
     try {
-      const inputs = { topik, naskah, karakter: kar, suara: pil.suara, model: pil.model, media: pil.media, bahasa: pil.bahasa, adegan: pil.adegan };
-      if (vf) {
-        b.innerHTML = '<i class="spin"></i> Mengunggah suara…';
-        const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => no(new Error('File suara tidak bisa dibaca')); fr.readAsDataURL(vf); });
-        const ext = (vf.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i) || [, 'mp3'])[1].toLowerCase(), path = `uploads/suara-${Date.now()}.${ext}`;
-        await gh(R(`/contents/${path}`), { method: 'PUT', body: JSON.stringify({ message: 'Upload suara dari Studio HP', content: b64, branch: 'main' }) });
-        inputs.suara_file = path; b.innerHTML = '<i class="spin"></i> Mengirim…';
-      }
-      await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs }) });
+      await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { topik, naskah, karakter: kar, suara: pil.suara, model: pil.model, media: pil.media, bahasa: pil.bahasa, adegan: pil.adegan } }) });
       $('#hasilBuat').innerHTML = '<div class="okb">✅ Terkirim! Server GitHub mulai bekerja. Pantau di tab <b>⏳ Proses</b>. Kamu boleh menutup aplikasi ini.</div>';
       if (mode === 'topik') $('#topik').value = ''; else { $('#naskah').value = ''; $('#judul').value = ''; }
       setTimeout(() => location.hash = '#proses', 2500);
@@ -216,7 +202,7 @@ async function pVideo() {
 // ---------- Atur ----------
 function pAtur() {
   const [own, rep] = S.repo.split('/');
-  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat & lihat video', target_name: own, expires_in: '365', actions: 'write', contents: 'write' });
+  const tokUrl = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Studio HP', description: 'Aplikasi Studio HP: buat & lihat video', target_name: own, expires_in: '365', actions: 'write', contents: 'read' });
   main.innerHTML = `<h1>Atur ⚙️</h1><p class="sub">Disimpan hanya di HP ini.</p>
   <div class="card"><h2>Sambungkan ke repo</h2>
     <label>Repo (pemilik/nama)</label><input id="repo" value="${esc(S.repo)}" autocapitalize="off" autocorrect="off">
@@ -225,7 +211,7 @@ function pAtur() {
   <div class="card"><h2>Cara membuat token (sekali saja)</h2><ol class="guide">
     <li>Buka <a href="${tokUrl}" target="_blank" rel="noopener">halaman token GitHub</a> (sudah terisi sebagian). Login kalau diminta.</li>
     <li><b>Repository access</b> → <b>Only select repositories</b> → pilih <code>${esc(rep || 'studio-lokal-stickman')}</code>.</li>
-    <li><b>Permissions → Repository</b>: <b>Actions</b> = Read and write, <b>Contents</b> = Read and write (supaya bisa upload suara). Yang lain biarkan.</li>
+    <li><b>Permissions → Repository</b>: <b>Actions</b> = Read and write, <b>Contents</b> = Read-only. Yang lain biarkan.</li>
     <li>Klik <b>Generate token</b>, salin tokennya (diawali <code>github_pat_</code>), tempel di kolom Token di atas, lalu <b>Simpan & cek</b>.</li></ol>
     <div class="small">Token ini hanya bisa memakai repo itu saja. Kalau HP hilang, hapus token di github.com → Settings → Developer settings → Personal access tokens.</div></div>
   <div class="card"><h2>Pasang seperti aplikasi</h2><div class="small" style="font-size:13.5px">Chrome Android: menu ⋮ → <b>Tambahkan ke layar utama</b> / <b>Instal aplikasi</b>. iPhone (Safari): tombol Bagikan → <b>Tambah ke Layar Utama</b>.</div></div>`;
