@@ -49,6 +49,9 @@ video{width:100%;border-radius:12px;background:#000;margin-top:10px;max-height:7
 pre{white-space:pre-wrap;background:#110f17;border-radius:12px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:10px 0 0;max-height:300px;overflow:auto}
 .note{background:#211d14;border:1px solid #4a3c18;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 .err{background:#2d1619;border:1px solid #5a2830;color:#ffc4bc;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.ft{display:flex;gap:10px;align-items:center;background:#161b26;border:1px solid #2a3142;border-radius:12px;padding:8px;margin-top:8px}
+.ft img,.ft .fv{width:46px;height:60px;object-fit:cover;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:#0d1017;font-size:22px}
+.ft div{flex:1;min-width:0}.ft b{font-size:12.5px;word-break:break-all}.ft input{margin-top:4px;width:100%}
 .okb{background:#132a1d;border:1px solid #23573a;color:#bdf3d2;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 #toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:700;display:none;z-index:20}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mute);border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}@keyframes s{to{transform:rotate(360deg)}}
@@ -111,7 +114,8 @@ const VOL = [['0', 'Mati'], ['0.5', 'Pelan'], ['1', 'Normal'], ['1.5', 'Keras']]
 const LAJU = [['-10%', 'Lambat'], ['+0%', 'Normal'], ['+8%', 'Sedikit cepat (bawaan)'], ['+15%', 'Cepat'], ['+25%', 'Sangat cepat']];
 const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}" ${String(cur) === v ? 'selected' : ''}>${t}</option>`).join('');
 const porsiTeks = v => +v === 0 ? 'Animasi saja' : +v >= 100 ? 'Footage asli semua' : `${v}% footage asli · ${100 - v}% animasi`;
-const SR = { blob: null, nama: '', rec: null, t0: 0, tick: null };   // rekaman suara yang disiapkan
+const SR = { blob: null, nama: '', rec: null, t0: 0, tick: null };
+const FT = [];   // footage sendiri yang disiapkan: { f, ket, url }   // rekaman suara yang disiapkan
 
 function pBuat() {
   const p = Object.assign({ mode: 'topik', karakter: '2d', suara: 'edge', model: 'qwen2.5:3b', porsi: 0, tampil: 'penuh', jenis: 'campur', bahasa: 'id', adegan: 'ai',
@@ -135,6 +139,10 @@ function pBuat() {
     <label>Campuran footage asli : animasi</label>
     <div class="mix"><div class="mixbar"><i id="mixA"></i><i id="mixB"></i></div><input type="range" id="porsi" min="0" max="100" step="10" value="${+p.porsi || 0}"><b id="porsiT"></b></div>
     <div class="chips">${[0, 20, 30, 50, 70, 100].map(v => `<span class="chip" data-porsi="${v}">${v === 0 ? 'Animasi saja' : v === 100 ? '100% asli' : v + '/' + (100 - v)}</span>`).join('')}</div>
+    <label>Footage sendiri (opsional)</label>
+    <div class="small">Foto/video dari galeri HP-mu, dipasang otomatis ke kalimat yang paling cocok dengan naskah. Isi keterangan singkat supaya tepat. Maks. 15 file, video maks. 40 MB.</div>
+    <div class="row" style="margin-top:6px"><button class="btn" id="ftPilih">🎞️ Pilih foto/video</button><input type="file" id="ftIn" accept="image/*,video/*" multiple hidden></div>
+    <div id="ftList"></div>
     <div id="fMedia" class="two"><div><label>Footage tampil</label><select id="tampil">${opts(TAMPIL, p.tampil)}</select></div>
       <div><label>Jenis footage</label><select id="jenis">${opts([['campur', 'Video + foto'], ['video', 'Video saja'], ['foto', 'Foto saja']], p.jenis)}</select></div>
       <div class="small" style="grid-column:1/-1">Footage dari Pixabay (perlu secret <code>PIXABAY_KEY</code>), dicari otomatis sesuai isi tiap kalimat. Persen = bagian kalimat yang memakai footage.</div></div>
@@ -166,7 +174,7 @@ function pBuat() {
     $('#fTopik').hidden = mode !== 'topik'; $('#fJudul').hidden = mode === 'topik'; $('#fSuara').hidden = mode !== 'suara';
     $('#fNaskah').hidden = mode === 'topik'; $('#fSuaraAI').hidden = mode === 'suara'; $('#fDurasi').hidden = mode !== 'topik';
     $('#lNaskah').textContent = mode === 'suara' ? 'Naskah (opsional: kalau kosong, rekaman didengarkan & dijadikan naskah)' : 'Naskah (satu kalimat per baris)';
-    const v = +$('#porsi').value; $('#porsiT').textContent = porsiTeks(v); $('#mixA').style.width = v + '%'; $('#mixB').style.width = (100 - v) + '%'; $('#fMedia').hidden = !v;
+    const v = +$('#porsi').value; $('#porsiT').textContent = porsiTeks(v); $('#mixA').style.width = v + '%'; $('#mixB').style.width = (100 - v) + '%'; $('#fMedia').hidden = !v && !FT.length; $('#jenis').parentElement.hidden = !v; $('#fMedia .small').hidden = !v;
     document.querySelectorAll('[data-porsi]').forEach(c => c.classList.toggle('on', +c.dataset.porsi === v));
     const dasar = kar === '3d' ? 40 : 17, extra = { dua: 2, semua: 3 }[fmt] || (fmt === '9x16' ? 0 : 1);
     $('#perkiraan').textContent = `⏱️ Perkiraan ±${dasar + extra + (v ? 2 : 0)}-${dasar + 10 + extra + (v ? 3 : 0)} menit di server GitHub (dari kuota gratis 2.000 menit/bulan).`;
@@ -203,6 +211,24 @@ function pBuat() {
       SR.tick = setInterval(() => $('#recInfo').innerHTML = `<b style="color:var(--bad)">● Merekam ${Math.round((Date.now() - SR.t0) / 1000)} detik</b> · bicara jelas, dekatkan HP.`, 500);
     } catch (e) { toast('Mikrofon tidak bisa dipakai: ' + e.message, 5000); }
   };
+  const ftList = () => {
+    $('#ftList').innerHTML = FT.map((x, i) => `<div class="ft">${x.f.type.startsWith('image') ? `<img src="${x.url || (x.url = URL.createObjectURL(x.f))}">` : '<span class="fv">🎥</span>'}
+      <div><b>${esc(x.f.name)}</b> <span class="small">${mb(x.f.size)}</span><input type="text" data-fk="${i}" value="${esc(x.ket)}" maxlength="120" placeholder="isi ${x.f.type.startsWith('image') ? 'foto' : 'video'}: mis. montir ganti oli"></div>
+      <button class="btn sm" data-fx="${i}">✕</button></div>`).join('');
+    document.querySelectorAll('[data-fk]').forEach(t => t.oninput = () => { FT[+t.dataset.fk].ket = t.value; });
+    document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { FT.splice(+b.dataset.fx, 1); ftList(); atur(); });
+  };
+  $('#ftPilih').onclick = () => $('#ftIn').click();
+  $('#ftIn').onchange = () => {
+    for (const f of $('#ftIn').files) {
+      if (FT.length >= 15) { toast('Maksimal 15 footage'); break; }
+      if (!/^(image|video)\//.test(f.type)) continue;
+      if (f.type.startsWith('video') && f.size > 40e6) { toast(`${f.name}: video lebih dari 40 MB. Potong dulu di galeri/CapCut.`, 5000); continue; }
+      FT.push({ f, ket: ketNama(f.name) });
+    }
+    $('#ftIn').value = ''; ftList(); atur();
+  };
+  ftList();
   atur(); if (mode !== 'topik') hitung();
 
   $('#go').onclick = async () => {
@@ -219,29 +245,50 @@ function pBuat() {
     const opsi = { format: fmt, musik: +pil.musik, efek: +pil.efek };
     if (mode === 'topik') opsi.durasi = pil.durasi;
     if (porsi) { opsi.porsi = porsi / 100; opsi.media_mode = pil.tampil; opsi.media_jenis = pil.jenis; }
+    if (FT.length) opsi.media_mode = pil.tampil;
     if (mode !== 'suara' && pil.suara.startsWith('edge')) opsi.kecepatan = pil.laju;
     try {
       if (mode === 'suara') { b.innerHTML = '<i class="spin"></i> Mengunggah suara…'; opsi.suara_file = await unggahSuara(SR.blob, SR.nama); }
+      if (FT.length) {
+        opsi.footage = [];
+        for (const [i, x] of FT.entries()) {
+          b.innerHTML = `<i class="spin"></i> Mengunggah footage ${i + 1}/${FT.length}…`;
+          const blob = await kecilkanFoto(x.f);
+          opsi.footage.push({ file: await unggahSuara(blob, blob === x.f ? x.f.name : 'foto.jpg', 'footage', i), ket: (x.ket || '').trim() });
+        }
+      }
       b.innerHTML = '<i class="spin"></i> Mengirim…';
       await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: {
         topik, naskah, karakter: kar, suara: mode === 'suara' ? 'edge' : pil.suara, model: pil.model, media: porsi ? String(porsi) : 'tidak', bahasa: pil.bahasa, adegan: pil.adegan, opsi: JSON.stringify(opsi) } }) });
       $('#hasilBuat').innerHTML = '<div class="okb">✅ Terkirim! Server GitHub mulai bekerja. Pantau di tab <b>⏳ Proses</b>. Kamu boleh menutup aplikasi ini.</div>';
-      $('#topik').value = ''; $('#naskah').value = ''; $('#judul').value = ''; SR.blob = null; tampilRekaman();
+      $('#topik').value = ''; $('#naskah').value = ''; $('#judul').value = ''; SR.blob = null; tampilRekaman(); FT.length = 0; ftList();
       S.tunggu = Date.now(); setTimeout(() => location.hash = '#proses', 2500);
     } catch (e) { $('#hasilBuat').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
     b.disabled = false; b.innerHTML = '🚀 Buat video';
   };
 }
 
+// Foto besar dari kamera HP diperkecil (sisi terpanjang 1920 px) supaya unggahan cepat. Video dikirim apa adanya.
+async function kecilkanFoto(f) {
+  if (!f.type.startsWith('image') || f.size < 1.5e6) return f;
+  try {
+    const img = await createImageBitmap(f), k = Math.min(1, 1920 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(b => ok(b || f), 'image/jpeg', .86));
+  } catch (e) { return f; }
+}
+// "IMG_2031 bengkel-ganti_oli.jpg" -> "bengkel ganti oli"
+function ketNama(n) { return n.replace(/\.[^.]+$/, '').replace(/^(IMG|VID|PXL|DSC|WA|MVIMG|Screenshot)[-_ ]?\d*[-_ ]*/i, '').replace(/[-_]+/g, ' ').replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim(); }
 // Rekaman suara disimpan di cabang 'unggahan' repo privatmu (bukan cabang utama), lalu dihapus otomatis setelah video jadi.
-async function unggahSuara(blob, nama) {
+async function unggahSuara(blob, nama, folder = 'suara', no = null) {
   const ext = ((nama.match(/\.(\w{2,5})$/) || [])[1] || 'webm').toLowerCase();
-  const path = `suara/${Date.now()}.${ext}`;
+  const path = `${folder}/${Date.now()}${no === null ? '' : '-' + no}.${ext}`;
   const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('file tidak terbaca')); r.readAsDataURL(blob); });
   try {
     try { await gh(R('/git/ref/heads/unggahan')); }
     catch (e) { const m = await gh(R('/git/ref/heads/main')); await gh(R('/git/refs'), { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/unggahan', sha: m.object.sha }) }); }
-    await gh(R('/contents/' + path), { method: 'PUT', body: JSON.stringify({ message: 'rekaman suara dari Studio HP', content: b64, branch: 'unggahan' }) });
+    await gh(R('/contents/' + path), { method: 'PUT', body: JSON.stringify({ message: (folder === 'suara' ? 'rekaman suara' : 'footage') + ' dari Studio HP', content: b64, branch: 'unggahan' }) });
   } catch (e) {
     if (/izin|403|404/.test(e.message)) throw new Error('Token belum boleh mengunggah. Di tab ⚙️ Atur, ikuti "Izin unggah suara & hapus video": ubah Contents menjadi Read and write.');
     throw e;
