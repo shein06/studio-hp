@@ -118,7 +118,7 @@ const SR = { blob: null, nama: '', rec: null, t0: 0, tick: null };
 const FT = [];   // footage sendiri yang disiapkan: { f, ket, url }   // rekaman suara yang disiapkan
 
 function pBuat() {
-  const p = Object.assign({ mode: 'topik', karakter: '2d', suara: 'edge', model: 'qwen2.5:3b', porsi: 0, tampil: 'penuh', jenis: 'campur', bahasa: 'id', adegan: 'ai',
+  const p = Object.assign({ mode: 'topik', karakter: '2d', suara: 'edge', model: 'gemini:gemini-flash-lite-latest', porsi: 0, tampil: 'penuh', jenis: 'campur', bahasa: 'id', adegan: 'ai',
     format: '9x16', durasi: 'sedang', musik: '1', efek: '1', laju: '+8%' }, S.pilih);
   if (p.media === 'ya' && !S.pilih.porsi) p.porsi = 40;
   main.innerHTML = `<h1>Buat video 🎬</h1><p class="sub">Dibuat di server GitHub, laptop boleh mati. Selesai ±15-30 menit (3D lebih lama).</p>
@@ -160,7 +160,8 @@ function pBuat() {
         <div><label>Bahasa</label><select id="bahasa">${opts([['id', 'Indonesia'], ['en', 'English']], p.bahasa)}</select></div>
         <div><label>Musik latar</label><select id="musik">${opts(VOL, p.musik)}</select></div>
         <div><label>Efek suara</label><select id="efek">${opts(VOL, p.efek)}</select></div>
-        <div id="fModel"><label>Model AI</label><select id="model">${opts([['qwen2.5:3b', '3b · cepat'], ['qwen2.5:7b', '7b · lebih bagus'], ['qwen2.5:1.5b', '1.5b · uji coba']], p.model)}</select></div>
+        <div id="fModel"><label>Otak AI</label><select id="model">${opts([['gemini:gemini-flash-lite-latest', '✨ Gemini Flash-Lite · bervariasi, disarankan'], ['gemini:gemini-flash-latest', '✨ Gemini Flash · paling pintar'], ['groq:llama-3.3-70b-versatile', '⚡ Groq Llama 70B · perlu GROQ_KEY'], ['qwen2.5:3b', 'Ollama 3b · tanpa kunci'], ['qwen2.5:7b', 'Ollama 7b · lebih bagus, lambat'], ['qwen2.5:1.5b', 'Ollama 1.5b · uji coba']], p.model)}</select>
+          <div class="small">Gemini/Groq perlu secret <b>GEMINI_KEY</b>/<b>GROQ_KEY</b> di repo. Tanpa kunci otomatis memakai Ollama 3b.</div></div>
         <div><label>Adegan dipilih</label><select id="adegan">${opts([['ai', 'oleh AI'], ['otomatis', 'otomatis (cepat)']], p.adegan)}</select></div>
       </div></details>
     <div class="small" id="perkiraan" style="margin-top:12px"></div>
