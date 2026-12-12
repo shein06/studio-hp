@@ -115,6 +115,8 @@ const LAJU = [['-10%', 'Lambat'], ['+0%', 'Normal'], ['+8%', 'Sedikit cepat (baw
 const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}" ${String(cur) === v ? 'selected' : ''}>${t}</option>`).join('');
 const porsiTeks = v => +v === 0 ? 'Animasi saja' : +v >= 100 ? 'Footage asli semua' : `${v}% footage asli · ${100 - v}% animasi`;
 const SR = { blob: null, nama: '', rec: null, t0: 0, tick: null };
+const PR = JSON.parse(localStorage.sh_produk || '{}');   // isian video produk terakhir
+const PROMPT_KLIP = n => `Product showcase video of the ${n || 'product'} in the photo. Slow smooth camera orbit around the product, soft studio lighting, gentle reflections, product shape, colors, logo and text stay exactly the same. No people, no added text. Vertical 9:16, 5 seconds.`;
 const FT = [];   // footage sendiri yang disiapkan: { f, ket, url }   // rekaman suara yang disiapkan
 
 function pBuat() {
@@ -124,7 +126,19 @@ function pBuat() {
   main.innerHTML = `<h1>Buat video 🎬</h1><p class="sub">Dibuat di server GitHub, laptop boleh mati. Selesai ±15-30 menit (3D lebih lama).</p>
   ${!S.token ? '<div class="note">Pertama kali: isi token di tab <b>⚙️ Atur</b> dulu.</div>' : ''}
   <div class="card">
-    <div class="seg" id="mode"><button data-m="topik">🧠 AI tulis</button><button data-m="naskah">📋 Naskahku</button><button data-m="suara">🎙️ Suaraku</button></div>
+    <div class="seg" id="mode"><button data-m="topik">🧠 AI tulis</button><button data-m="naskah">📋 Naskahku</button><button data-m="suara">🎙️ Suaraku</button><button data-m="produk">🛍️ Produk</button></div>
+    <div id="fProduk"><div class="small" style="margin:4px 0 8px">Video jualan affiliate (Shopee/TikTok): pilih foto/video produk di bagian <b>Foto/video</b> di bawah, isi data singkat. AI melihat fotonya dan menulis naskah jualan.</div>
+      <label>Nama produk</label><input id="pr_nama" maxlength="120" placeholder="contoh: Tumbler Stainless 1 Liter" value="${esc(PR.nama || '')}">
+      <div class="two"><div><label>Harga jual (Rp)</label><input id="pr_harga" inputmode="numeric" placeholder="89000" value="${esc(PR.harga || '')}"></div>
+        <div><label>Harga coret (opsional)</label><input id="pr_harga_coret" inputmode="numeric" placeholder="135000" value="${esc(PR.harga_coret || '')}"></div></div>
+      <label>Keunggulan (satu per baris)</label><textarea id="pr_keunggulan" placeholder="tahan dingin 12 jam&#10;tutup anti bocor">${esc(PR.keunggulan || '')}</textarea>
+      <div class="two"><div><label>Bukti sosial (opsional, persis)</label><input id="pr_bukti" maxlength="60" placeholder="10rb+ terjual" value="${esc(PR.bukti || '')}"></div>
+        <div><label>Tema</label><select id="pr_tema">${opts([['acak', '🎲 Acak'], ['cerah', '🟡 Cerah'], ['elegan', '⚫ Elegan'], ['bersih', '⚪ Bersih']], PR.tema || 'acak')}</select></div>
+        <div><label>Ajakan akhir</label><select id="pr_cta">${opts([['keranjang', 'Klik keranjang di bawah'], ['bio', 'Link di bio'], ['komentar', 'Link di komentar']], PR.cta || 'keranjang')}</select></div>
+        <div><label>Link affiliate (caption)</label><input id="pr_link" type="url" placeholder="https://s.shopee.co.id/…" value="${esc(PR.link || '')}"></div></div>
+      <details class="more"><summary>✨ Klip AI (Kling/Veo) untuk gerakan produk</summary><div class="small">Buat klip 5 detik dari foto produk di Kling AI atau Google Veo (Gemini/Flow) dengan prompt di bawah, unduh, lalu pilih di Foto/video dan centang <b>klip AI</b>. Shopee/TikTok meminta label "AI-Generated Content" untuk klip AI.</div>
+        <textarea id="pr_prompt" readonly style="font-size:12px;min-height:90px"></textarea><button class="btn sm" id="pr_salin">📋 Salin prompt</button></details>
+    </div>
     <div id="fTopik"><label>Topik / pertanyaan</label><input id="topik" placeholder="contoh: Kenapa langit berwarna biru?" maxlength="150">
       <div class="chips">${CONTOH.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div></div>
     <div id="fJudul"><label>Judul (opsional)</label><input id="judul" placeholder="judul video" maxlength="150"></div>
@@ -133,14 +147,14 @@ function pBuat() {
       <div id="recInfo" class="small" style="margin-top:8px">Suara dari Google AI Studio, ElevenLabs, CapCut, perekam HP, dll. Maks. 40 MB.</div><div id="recPrev"></div></div>
     <div id="fNaskah"><label id="lNaskah">Naskah (satu kalimat per baris)</label><textarea id="naskah" placeholder="Tempel naskah dari ChatGPT/Gemini di sini.&#10;Boleh pakai tanda [uang] atau [video: kata kunci]."></textarea><div class="small" id="hitung"></div></div>
 
-    <label>Karakter animasi</label>
-    <div class="pick" id="kar"><div data-k="2d" class="${p.karakter === '2d' ? 'on' : ''}"><b>🧍 Stickman 2D</b><small>cepat · ±15 menit</small></div><div data-k="3d" class="${p.karakter === '3d' ? 'on' : ''}"><b>🧊 Kartun 3D</b><small>lebih lama · ±30-50 menit</small></div></div>
+    <div id="fKar"><label>Karakter animasi</label>
+    <div class="pick" id="kar"><div data-k="2d" class="${p.karakter === '2d' ? 'on' : ''}"><b>🧍 Stickman 2D</b><small>cepat · ±15 menit</small></div><div data-k="3d" class="${p.karakter === '3d' ? 'on' : ''}"><b>🧊 Kartun 3D</b><small>lebih lama · ±30-50 menit</small></div></div></div>
 
-    <label>Campuran footage asli : animasi</label>
+    <div id="fPorsi"><label>Campuran footage asli : animasi</label>
     <div class="mix"><div class="mixbar"><i id="mixA"></i><i id="mixB"></i></div><input type="range" id="porsi" min="0" max="100" step="10" value="${+p.porsi || 0}"><b id="porsiT"></b></div>
-    <div class="chips">${[0, 20, 30, 50, 70, 100].map(v => `<span class="chip" data-porsi="${v}">${v === 0 ? 'Animasi saja' : v === 100 ? '100% asli' : v + '/' + (100 - v)}</span>`).join('')}</div>
-    <label>Footage sendiri (opsional)</label>
-    <div class="small">Foto/video dari galeri HP-mu, dipasang otomatis ke kalimat yang paling cocok dengan naskah. Isi keterangan singkat supaya tepat. Maks. 15 file, video maks. 40 MB.</div>
+    <div class="chips">${[0, 20, 30, 50, 70, 100].map(v => `<span class="chip" data-porsi="${v}">${v === 0 ? 'Animasi saja' : v === 100 ? '100% asli' : v + '/' + (100 - v)}</span>`).join('')}</div></div>
+    <label id="lFt">Footage sendiri (opsional)</label>
+    <div class="small" id="sFt">Foto/video dari galeri HP-mu, dipasang otomatis ke kalimat yang paling cocok dengan naskah. Isi keterangan singkat supaya tepat. Maks. 15 file, video maks. 40 MB.</div>
     <div class="row" style="margin-top:6px"><button class="btn" id="ftPilih">🎞️ Pilih foto/video</button><input type="file" id="ftIn" accept="image/*,video/*" multiple hidden></div>
     <div id="ftList"></div>
     <div id="fMedia" class="two"><div><label>Footage tampil</label><select id="tampil">${opts(TAMPIL, p.tampil)}</select></div>
@@ -173,14 +187,20 @@ function pBuat() {
   const atur = () => {
     document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
     $('#fTopik').hidden = mode !== 'topik'; $('#fJudul').hidden = mode === 'topik'; $('#fSuara').hidden = mode !== 'suara';
-    $('#fNaskah').hidden = mode === 'topik'; $('#fSuaraAI').hidden = mode === 'suara'; $('#fDurasi').hidden = mode !== 'topik';
+    $('#fNaskah').hidden = mode === 'topik' || mode === 'produk'; $('#fSuaraAI').hidden = mode === 'suara'; $('#fDurasi').hidden = mode !== 'topik' && mode !== 'produk';
+    const prd = mode === 'produk'; $('#fProduk').hidden = !prd; $('#fKar').hidden = prd; $('#fPorsi').hidden = prd; $('#fJudul').hidden = mode === 'topik' || prd;
+    if (prd) $('#porsi').value = 0;
+    $('#lFt').textContent = prd ? 'Foto/video produk (wajib, 2-6 file terbaik)' : 'Footage sendiri (opsional)';
+    $('#sFt').textContent = prd ? 'Foto berlatar polos (putih/abu) dipotong otomatis supaya produk "melayang" di panggung; foto berlatar ramai dipakai utuh dengan gerakan kamera.' : 'Foto/video dari galeri HP-mu, dipasang otomatis ke kalimat yang paling cocok dengan naskah. Isi keterangan singkat supaya tepat. Maks. 15 file, video maks. 40 MB.';
     $('#lNaskah').textContent = mode === 'suara' ? 'Naskah (opsional: kalau kosong, rekaman didengarkan & dijadikan naskah)' : 'Naskah (satu kalimat per baris)';
     const v = +$('#porsi').value; $('#porsiT').textContent = porsiTeks(v); $('#mixA').style.width = v + '%'; $('#mixB').style.width = (100 - v) + '%'; $('#fMedia').hidden = !v && !FT.length; $('#jenis').parentElement.hidden = !v; $('#fMedia .small').hidden = !v;
     document.querySelectorAll('[data-porsi]').forEach(c => c.classList.toggle('on', +c.dataset.porsi === v));
     const dasar = kar === '3d' ? 40 : 17, extra = { dua: 2, semua: 3 }[fmt] || (fmt === '9x16' ? 0 : 1);
     $('#perkiraan').textContent = `⏱️ Perkiraan ±${dasar + extra + (v ? 2 : 0)}-${dasar + 10 + extra + (v ? 3 : 0)} menit di server GitHub (dari kuota gratis 2.000 menit/bulan).`;
   };
-  document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; atur(); });
+  document.querySelectorAll('#mode button').forEach(b => b.onclick = () => { mode = b.dataset.m; if (mode === 'produk' && $('#durasi').value === 'sedang') $('#durasi').value = 'pendek'; atur(); ftList(); });
+  $('#pr_prompt').value = PROMPT_KLIP(PR.nama); $('#pr_nama').oninput = e => { $('#pr_prompt').value = PROMPT_KLIP(e.target.value); };
+  $('#pr_salin').onclick = async () => { try { await navigator.clipboard.writeText($('#pr_prompt').value); toast('Prompt disalin'); } catch (e) { $('#pr_prompt').select(); } };
   document.querySelectorAll('#kar div').forEach(d => d.onclick = () => { kar = d.dataset.k; on('#kar div', d); atur(); });
   document.querySelectorAll('#fmt div').forEach(d => d.onclick = () => { fmt = d.dataset.f; on('#fmt div', d); atur(); });
   document.querySelectorAll('[data-porsi]').forEach(c => c.onclick = () => { $('#porsi').value = c.dataset.porsi; atur(); });
@@ -215,7 +235,9 @@ function pBuat() {
   const ftList = () => {
     $('#ftList').innerHTML = FT.map((x, i) => `<div class="ft">${x.f.type.startsWith('image') ? `<img src="${x.url || (x.url = URL.createObjectURL(x.f))}">` : '<span class="fv">🎥</span>'}
       <div><b>${esc(x.f.name)}</b> <span class="small">${mb(x.f.size)}</span><input type="text" data-fk="${i}" value="${esc(x.ket)}" maxlength="120" placeholder="isi ${x.f.type.startsWith('image') ? 'foto' : 'video'}: mis. montir ganti oli"></div>
+      ${mode === 'produk' && x.f.type.startsWith('video') ? `<label class="small"><input type="checkbox" data-fa="${i}" ${x.ai ? 'checked' : ''}> klip AI</label>` : ''}
       <button class="btn sm" data-fx="${i}">✕</button></div>`).join('');
+    document.querySelectorAll('[data-fa]').forEach(t => t.onchange = () => { FT[+t.dataset.fa].ai = t.checked; });
     document.querySelectorAll('[data-fk]').forEach(t => t.oninput = () => { FT[+t.dataset.fk].ket = t.value; });
     document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { FT.splice(+b.dataset.fx, 1); ftList(); atur(); });
   };
@@ -225,7 +247,7 @@ function pBuat() {
       if (FT.length >= 15) { toast('Maksimal 15 footage'); break; }
       if (!/^(image|video)\//.test(f.type)) continue;
       if (f.type.startsWith('video') && f.size > 40e6) { toast(`${f.name}: video lebih dari 40 MB. Potong dulu di galeri/CapCut.`, 5000); continue; }
-      FT.push({ f, ket: ketNama(f.name) });
+      FT.push({ f, ket: ketNama(f.name), ai: /kling|veo|runway|pika|hailuo/i.test(f.name) });
     }
     $('#ftIn').value = ''; ftList(); atur();
   };
@@ -236,7 +258,11 @@ function pBuat() {
     const porsi = +$('#porsi').value;
     const pil = { mode, karakter: kar, suara: $('#suara').value, model: $('#model').value, porsi, tampil: $('#tampil').value, jenis: $('#jenis').value, bahasa: $('#bahasa').value,
       adegan: $('#adegan').value, format: fmt, durasi: $('#durasi').value, musik: $('#musik').value, efek: $('#efek').value, laju: $('#laju').value };
-    const topik = mode === 'topik' ? $('#topik').value.trim() : $('#judul').value.trim(), naskah = mode !== 'topik' ? $('#naskah').value.trim() : '';
+    const prd = mode === 'produk', produk = {};
+    if (prd) { ['nama', 'harga', 'harga_coret', 'keunggulan', 'bukti', 'tema', 'cta', 'link'].forEach(k => produk[k] = $('#pr_' + k).value.trim()); localStorage.sh_produk = JSON.stringify(produk); Object.assign(PR, produk); }
+    const topik = prd ? produk.nama : mode === 'topik' ? $('#topik').value.trim() : $('#judul').value.trim(), naskah = mode !== 'topik' && !prd ? $('#naskah').value.trim() : '';
+    if (prd && !produk.nama) return toast('Isi nama produk dulu');
+    if (prd && !FT.length) return toast('Pilih minimal satu foto/video produk');
     if (mode === 'topik' && !topik) return toast('Isi topik dulu');
     if (mode === 'naskah' && naskah.split('\n').filter(x => x.trim()).length < 3) return toast('Naskah minimal 3 kalimat');
     if (mode === 'suara' && !SR.blob) return toast('Rekam atau pilih file suara dulu');
@@ -244,7 +270,8 @@ function pBuat() {
     S.pilih = pil; localStorage.sh_pilih = JSON.stringify(pil);
     const b = $('#go'); b.disabled = true;
     const opsi = { format: fmt, musik: +pil.musik, efek: +pil.efek };
-    if (mode === 'topik') opsi.durasi = pil.durasi;
+    if (mode === 'topik' || prd) opsi.durasi = pil.durasi;
+    if (prd) opsi.produk = produk;
     if (porsi) { opsi.porsi = porsi / 100; opsi.media_mode = pil.tampil; opsi.media_jenis = pil.jenis; }
     if (FT.length) opsi.media_mode = pil.tampil;
     if (mode !== 'suara' && pil.suara.startsWith('edge')) opsi.kecepatan = pil.laju;
@@ -255,12 +282,12 @@ function pBuat() {
         for (const [i, x] of FT.entries()) {
           b.innerHTML = `<i class="spin"></i> Mengunggah footage ${i + 1}/${FT.length}…`;
           const blob = await kecilkanFoto(x.f);
-          opsi.footage.push({ file: await unggahSuara(blob, blob === x.f ? x.f.name : 'foto.jpg', 'footage', i), ket: (x.ket || '').trim() });
+          opsi.footage.push({ file: await unggahSuara(blob, blob === x.f ? x.f.name : 'foto.jpg', 'footage', i), ket: (x.ket || '').trim(), ...(prd && x.ai ? { klip_ai: true } : {}) });
         }
       }
       b.innerHTML = '<i class="spin"></i> Mengirim…';
       await gh(R(`/actions/workflows/${WF}/dispatches`), { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: {
-        topik, naskah, karakter: kar, suara: mode === 'suara' ? 'edge' : pil.suara, model: pil.model, media: porsi ? String(porsi) : 'tidak', bahasa: pil.bahasa, adegan: pil.adegan, opsi: JSON.stringify(opsi) } }) });
+        topik, naskah, karakter: prd ? '2d' : kar, suara: mode === 'suara' ? 'edge' : pil.suara, model: pil.model, media: porsi ? String(porsi) : 'tidak', bahasa: pil.bahasa, adegan: pil.adegan, opsi: JSON.stringify(opsi) } }) });
       $('#hasilBuat').innerHTML = '<div class="okb">✅ Terkirim! Server GitHub mulai bekerja. Pantau di tab <b>⏳ Proses</b>. Kamu boleh menutup aplikasi ini.</div>';
       $('#topik').value = ''; $('#naskah').value = ''; $('#judul').value = ''; SR.blob = null; tampilRekaman(); FT.length = 0; ftList();
       S.tunggu = Date.now(); setTimeout(() => location.hash = '#proses', 2500);
